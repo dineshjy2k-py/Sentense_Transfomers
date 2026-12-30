@@ -1,0 +1,30 @@
+from sentence_transformers import SentenceTransformer
+
+model = SentenceTransformer("all-MiniLM-L6-v2")
+
+documents = [
+    "ABC Bank offers housing loans at 8% interest.",
+    "ABC Bank provides savings accounts at 3% interest.",
+    "ABC Bank offers credit cards with cashback."
+]
+
+question = "How much interest will I earn on my savings?"
+
+# Generate document embeddings
+doc_embeddings = model.encode(documents)
+
+# Generate question embedding
+query_embedding = model.encode(question)
+
+# Compare similarities
+similarities = model.similarity(
+    query_embedding,
+    doc_embeddings
+)
+
+print(similarities)
+
+best_match_index = similarities.argmax().item()
+
+print("Best matching document:")
+print(documents[best_match_index])
