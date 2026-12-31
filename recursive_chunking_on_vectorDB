@@ -1,0 +1,107 @@
+from pypdf import PdfReader
+
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+from sentence_transformers import SentenceTransformer
+
+pdf_path = r"C:\Python_Workouts\AI_Projects\customer_datasets\Bank_Loan_Policy_Practice.pdf"
+
+reader = PdfReader(pdf_path)
+
+print("Total pages:", len(reader.pages))
+
+splitter = RecursiveCharacterTextSplitter(
+    chunk_size=200,
+    chunk_overlap=40,
+    separators=["\n\n", "\n", " ", ""]
+)
+
+## Seeting empty Lists to store all chunks, metadata, and IDs
+
+all_chunks = []
+all_metadatas = []
+all_ids = []
+
+# Read each page
+for page_number, page in enumerate(reader.pages, start=1):
+
+    text = page.extract_text() or ""
+
+    chunks = splitter.split_text(text)
+
+    print(f"\nPage Number: {page_number}")
+    print(f"Total characters: {len(text)}")
+    print(f"Total chunks: {len(chunks)}")
+
+# generate unique chunk IDs, metadata, and collect data for each chunk
+    for chunk_index, chunk in enumerate(chunks):
+
+        # Generate unique chunk ID
+        chunk_id = f"page_{page_number}_chunk_{chunk_index}"
+
+        # Create metadata
+        metadata = {
+            "source": "Bank_Loan_Policy_Practice.pdf",
+            "page_number": page_number,
+            "chunk_index": chunk_index
+        }
+
+        # Collect data
+        all_chunks.append(chunk)
+        all_metadatas.append(metadata)
+        all_ids.append(chunk_id)
+
+        print("\nChunk:", chunk_index)
+        print("Metadata:", metadata)
+        print("Text:", chunk)
+
+# Print final counts
+print("\nTotal chunks:", len(all_chunks))
+print("Total metadata records:", len(all_metadatas))
+print("Total IDs:", len(all_ids))
+
+model = SentenceTransformer("all-MiniLM-L6-v2")
+
+embeddings = model.encode(all_chunks)
+
+print("Total embeddings:", len(embeddings))
+
+print("Embedding shape:", embeddings.shape)
+
+assert len(all_chunks) == len(all_metadatas) == len(all_ids)
+
+assert len(all_ids) == len(set(all_ids))
+
+assert len(embeddings) == len(all_chunks)
+
+
+#################################################
+# Connect to your database
+#################################################
+
+import chromadb
+
+client = chromadb.PersistentClient(
+    path=r"C:\Python_Workouts\AI_Projects\RAG_Mortgage_Project\chroma_mortgage_db"
+)
+
+#################################################
+#  Check for existing collections first
+#################################################
+collections = client.list_collections()
+
+for collection in collections:
+    print(collection.name)
+
+#################################################
+#  Create a separate collection
+#################################################
+
+collection = client.get_or_create_collection(
+    name="axis_bank_recursive_chunks",
+    embedding_function=None
+)
+
+print("Collection name:", collection.name)
+
+print("Existing records:", collection.count())
